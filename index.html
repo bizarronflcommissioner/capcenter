@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bizarro Cap Center</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<meta name="description" content="Bizarro league cap tracker, rosters, contracts and bylaws.">
+<!-- iPhone home-screen app -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bizarro">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  html, body { margin: 0; height: 100%; background: #0f172a; overflow: hidden; }
+  body { font-family: -apple-system, system-ui, Segoe UI, Roboto, sans-serif; color: #fff; }
+  #wrap { position: fixed; inset: 0; display: flex; flex-direction: column;
+          padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+  #app { flex: 1; width: 100%; border: 0; background: #f6f7f9; display: block; }
+  #splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 18px; background: #0f172a; transition: opacity .35s; z-index: 3; }
+  #splash img { width: 132px; height: 132px; border-radius: 28px; }
+  #splash .t { font-size: 20px; font-weight: 700; letter-spacing: .3px; }
+  #splash .s { font-size: 14px; color: #94a3b8; min-height: 20px; text-align: center; padding: 0 24px; }
+  #splash a { color: #fff; background: #4c1d95; padding: 11px 18px; border-radius: 10px; text-decoration: none; font-weight: 600; display: none; }
+  .dots::after { content: ''; animation: d 1.2s steps(4) infinite; }
+  @keyframes d { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+  #install { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 4;
+             background: #0f172a; color: #fff; border-radius: 14px; padding: 14px 16px; display: none;
+             box-shadow: 0 10px 30px rgba(0,0,0,.35); font-size: 14px; line-height: 1.4; }
+  #install b { font-size: 15px; }
+  #install .row { display: flex; gap: 10px; margin-top: 10px; }
+  #install button { font: inherit; border: 0; border-radius: 9px; padding: 9px 14px; font-weight: 600; cursor: pointer; }
+  #install .go { background: #7c3aed; color: #fff; }
+  #install .no { background: #1e293b; color: #cbd5e1; }
+  #install img { width: 18px; vertical-align: -3px; }
+</style>
+<script>
+  // ===== The only line to change: the Cap Center's web app link (ends in /exec) =====
+  var CAP_CENTER_URL = 'https://script.google.com/macros/s/AKfycbxomaOl86kgW03p2ZgiNKW-HKJVhRjUAw2uz0uWRAj7qEIdn0fE4fHXzakNqu4zxxfb/exec';
+</script>
+</head>
+<body>
+<div id="wrap"><iframe id="app" title="Bizarro Cap Center" allow="clipboard-write; fullscreen"></iframe></div>
+
+<div id="splash">
+  <img src="icon-512.png" alt="">
+  <div class="t">Bizarro Cap Center</div>
+  <div class="s" id="msg"><span class="dots">Loading</span></div>
+  <a id="open" target="_blank" rel="noopener">Open in the browser instead</a>
+</div>
+
+<div id="install">
+  <div id="installText"></div>
+  <div class="row"><button class="go" id="installGo">Install</button><button class="no" id="installNo">Not now</button></div>
+</div>
+
+<script>
+(function () {
+  var frame = document.getElementById('app'), splash = document.getElementById('splash');
+  var msg = document.getElementById('msg'), open = document.getElementById('open');
+  var url = CAP_CENTER_URL;
+  open.href = url;
+
+  if (!/^https:\/\/script\.google\.com\//.test(url)) {
+    msg.textContent = 'The Cap Center link has not been added yet.';
+    return;
+  }
+  var loaded = false;
+  frame.addEventListener('load', function () {
+    if (loaded) return; loaded = true;
+    splash.style.opacity = '0'; setTimeout(function () { splash.style.display = 'none'; }, 400);
+  });
+  frame.src = url;
+  // Google's server is sometimes slow on the first open of the day
+  setTimeout(function () { if (!loaded) msg.textContent = 'Still loading. The first open of the day can take a few seconds.'; }, 8000);
+  setTimeout(function () { if (!loaded) { msg.textContent = 'This is taking longer than usual.'; open.style.display = 'inline-block'; } }, 25000);
+
+  // ---- install help (only in a normal browser tab, never inside the installed app) ----
+  var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  var box = document.getElementById('install'), txt = document.getElementById('installText');
+  var go = document.getElementById('installGo'), no = document.getElementById('installNo');
+  function dismissed() { try { return localStorage.getItem('bz_install_no') === '1'; } catch (e) { return false; } }
+  no.onclick = function () { box.style.display = 'none'; try { localStorage.setItem('bz_install_no', '1'); } catch (e) {} };
+  if (!standalone && !dismissed()) {
+    var ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (ios) {
+      txt.innerHTML = '<b>Put Bizarro on your home screen</b><br>Tap the Share button <img alt="Share" src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22white%22 stroke-width=%222%22%3E%3Cpath d=%22M12 3v12M7 8l5-5 5 5M5 12v8h14v-8%22/%3E%3C/svg%3E"> at the bottom of Safari, then <b>Add to Home Screen</b>.';
+      go.style.display = 'none'; no.textContent = 'Got it';
+      setTimeout(function () { box.style.display = 'block'; }, 2500);
+    } else {
+      var prompt = null;
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault(); prompt = e;
+        txt.innerHTML = '<b>Install the Bizarro app</b><br>Opens full screen from your home screen, like any other app.';
+        box.style.display = 'block';
+      });
+      go.onclick = function () { if (!prompt) return; prompt.prompt(); prompt.userChoice.then(function () { box.style.display = 'none'; prompt = null; }); };
+      window.addEventListener('appinstalled', function () { box.style.display = 'none'; });
+    }
+  }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+})();
+</script>
+</body>
+</html>
