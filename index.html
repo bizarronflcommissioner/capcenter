@@ -24,8 +24,8 @@
             gap: 18px; background: #0f172a; transition: opacity .35s; z-index: 3; }
   #splash img { width: 132px; height: 132px; border-radius: 28px; }
   #splash .t { font-size: 20px; font-weight: 700; letter-spacing: .3px; }
-  #splash .s { font-size: 14px; color: #94a3b8; min-height: 20px; text-align: center; padding: 0 24px; }
-  #splash a { color: #fff; background: #4c1d95; padding: 11px 18px; border-radius: 10px; text-decoration: none; font-weight: 600; display: none; }
+  #splash .s { font-size: 14px; color: #94a3b8; min-height: 20px; text-align: center; padding: 0 24px; max-width: 420px; }
+  #splash button { font: inherit; color: #fff; background: #7c3aed; border: 0; padding: 11px 18px; border-radius: 10px; font-weight: 600; display: none; cursor: pointer; }
   .dots::after { content: ''; animation: d 1.2s steps(4) infinite; }
   @keyframes d { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
   #install { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 4;
@@ -44,14 +44,13 @@
 </script>
 </head>
 <body>
-<div id="wrap"><!-- credentialless: opens the Cap Center without the phone's Google sign-ins, so owners signed into several Google accounts don't get Google's "unable to open the file" error -->
-<iframe id="app" title="Bizarro Cap Center" credentialless allow="clipboard-write; fullscreen"></iframe></div>
+<div id="wrap"><iframe id="app" title="Bizarro Cap Center" allow="clipboard-write; fullscreen"></iframe></div>
 
 <div id="splash">
   <img src="icon-512.png" alt="">
   <div class="t">Bizarro Cap Center</div>
   <div class="s" id="msg"><span class="dots">Loading</span></div>
-  <a id="open" target="_blank" rel="noopener">Open in the browser instead</a>
+  <button id="retry">Try again</button>
 </div>
 
 <div id="install">
@@ -61,24 +60,70 @@
 
 <script>
 (function () {
+  var EXEC = CAP_CENTER_URL;
   var frame = document.getElementById('app'), splash = document.getElementById('splash');
-  var msg = document.getElementById('msg'), open = document.getElementById('open');
-  var url = CAP_CENTER_URL;
-  open.href = url;
+  var msg = document.getElementById('msg'), retry = document.getElementById('retry');
 
-  if (!/^https:\/\/script\.google\.com\//.test(url)) {
-    msg.textContent = 'The Cap Center link has not been added yet.';
-    return;
+  /*
+   * How this works: the app asks Google for the Cap Center page as plain text and runs it here.
+   * Every data request goes straight to the tracker (no cookies, no Google sign-in), so it works the same
+   * on any phone, whatever Google accounts it is signed into.
+   */
+  var SHIM = '<script>(' + function (EXEC) {
+    function runner(ok, bad) {
+      return new Proxy({}, { get: function (_, name) {
+        if (name === 'withSuccessHandler') return function (f) { return runner(f, bad); };
+        if (name === 'withFailureHandler') return function (f) { return runner(ok, f); };
+        if (name === 'withUserObject') return function () { return runner(ok, bad); };
+        return function () {
+          var args = Array.prototype.slice.call(arguments);
+          fetch(EXEC, { method: 'POST', credentials: 'omit', redirect: 'follow',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: name, args: args }) })
+            .then(function (r) { return r.json(); })
+            .then(function (j) { if (j && j.ok) { if (ok) ok(j.result); } else if (bad) bad(new Error((j && j.error) || 'The tracker did not answer.')); })
+            .catch(function () { if (bad) bad(new Error('Could not reach the tracker. Check your connection and try again.')); });
+        };
+      } });
+    }
+    window.google = { script: { run: runner(null, null), host: { close: function () {}, setHeight: function () {}, setWidth: function () {} } } };
+    // in-page links (#bylaws/...) stay in the app; every other link opens in the browser
+    document.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href^="#"]') : null;
+      if (a) { e.preventDefault(); location.hash = a.getAttribute('href'); }
+    }, true);
+  }.toString() + ')(' + JSON.stringify(EXEC) + ');<\/script>';
+
+  function fail(text) {
+    msg.textContent = text; retry.style.display = 'inline-block';
   }
-  var loaded = false;
-  frame.addEventListener('load', function () {
-    if (loaded) return; loaded = true;
-    splash.style.opacity = '0'; setTimeout(function () { splash.style.display = 'none'; }, 400);
-  });
-  frame.src = url;
-  // Google's server is sometimes slow on the first open of the day
-  setTimeout(function () { if (!loaded) msg.textContent = 'Still loading. The first open of the day can take a few seconds.'; }, 8000);
-  setTimeout(function () { if (!loaded) { msg.textContent = 'This is taking longer than usual.'; open.style.display = 'inline-block'; } }, 25000);
+  function load() {
+    retry.style.display = 'none'; msg.innerHTML = '<span class="dots">Loading</span>';
+    if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(EXEC)) { fail('The Cap Center link has not been added yet.'); return; }
+    var slow = setTimeout(function () { msg.textContent = 'Still loading. The first open of the day can take a few seconds.'; }, 7000);
+    fetch(EXEC + '?view=raw&t=' + Date.now(), { credentials: 'omit', redirect: 'follow', cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+      .then(function (html) {
+        clearTimeout(slow);
+        if (!/BOOT0/.test(html)) throw new Error('not the Cap Center');
+        html = html.replace('<base target="_top">', '<base target="_blank">');
+        html = html.indexOf('<head>') >= 0 ? html.replace('<head>', '<head>' + SHIM) : SHIM + html;
+        frame.onload = function () {
+          splash.style.opacity = '0'; setTimeout(function () { splash.style.display = 'none'; }, 400);
+        };
+        frame.srcdoc = html;
+      })
+      .catch(function () { clearTimeout(slow); classic(); });
+  }
+  // Backup: if the tracker hasn't been updated for the phone app yet, show the Cap Center the old way (Google's own page)
+  function classic() {
+    var done = false;
+    frame.setAttribute('credentialless', '');
+    frame.onload = function () { done = true; splash.style.opacity = '0'; setTimeout(function () { splash.style.display = 'none'; }, 400); };
+    frame.removeAttribute('srcdoc'); frame.src = EXEC;
+    setTimeout(function () { if (!done) fail('Could not load the Cap Center. Check your connection, then try again.'); }, 25000);
+  }
+  retry.onclick = load;
+  load();
 
   // ---- install help (only in a normal browser tab, never inside the installed app) ----
   var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
