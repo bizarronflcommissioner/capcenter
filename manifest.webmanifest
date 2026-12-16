@@ -1,7 +1,7 @@
 {
-  "name": "Bizarro Cap Center",
-  "short_name": "Bizarro",
-  "description": "Bizarro league cap tracker, rosters, contracts and bylaws.",
+  "name": "The Bizarro League",
+  "short_name": "Bizarro League",
+  "description": "The Bizarro League: cap tracker, rosters, contracts and bylaws.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

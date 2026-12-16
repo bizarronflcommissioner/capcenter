@@ -2,15 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Bizarro Cap Center</title>
+<title>The Bizarro League</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f172a">
-<meta name="description" content="Bizarro league cap tracker, rosters, contracts and bylaws.">
+<meta name="description" content="The Bizarro League: cap tracker, rosters, contracts and bylaws.">
 <!-- iPhone home-screen app -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Bizarro">
+<meta name="apple-mobile-web-app-title" content="Bizarro League">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -44,11 +44,11 @@
 </script>
 </head>
 <body>
-<div id="wrap"><iframe id="app" title="Bizarro Cap Center" allow="clipboard-write; fullscreen"></iframe></div>
+<div id="wrap"><iframe id="app" title="The Bizarro League" allow="clipboard-write; fullscreen"></iframe></div>
 
 <div id="splash">
   <img src="icon-512.png" alt="">
-  <div class="t">Bizarro Cap Center</div>
+  <div class="t">The Bizarro League</div>
   <div class="s" id="msg"><span class="dots">Loading</span></div>
   <button id="retry">Try again</button>
 </div>
@@ -98,7 +98,7 @@
   }
   function load() {
     retry.style.display = 'none'; msg.innerHTML = '<span class="dots">Loading</span>';
-    if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(EXEC)) { fail('The Cap Center link has not been added yet.'); return; }
+    if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(EXEC)) { fail('The app link has not been added yet.'); return; }
     var slow = setTimeout(function () { msg.textContent = 'Still loading. The first open of the day can take a few seconds.'; }, 7000);
     fetch(EXEC + '?view=raw&t=' + Date.now(), { credentials: 'omit', redirect: 'follow', cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
@@ -109,6 +109,7 @@
         html = html.indexOf('<head>') >= 0 ? html.replace('<head>', '<head>' + SHIM) : SHIM + html;
         frame.onload = function () {
           splash.style.opacity = '0'; setTimeout(function () { splash.style.display = 'none'; }, 400);
+          passHash();
         };
         frame.srcdoc = html;
       })
@@ -120,10 +121,13 @@
     frame.setAttribute('credentialless', '');
     frame.onload = function () { done = true; splash.style.opacity = '0'; setTimeout(function () { splash.style.display = 'none'; }, 400); };
     frame.removeAttribute('srcdoc'); frame.src = EXEC;
-    setTimeout(function () { if (!done) fail('Could not load the Cap Center. Check your connection, then try again.'); }, 25000);
+    setTimeout(function () { if (!done) fail('Could not load The Bizarro League. Check your connection, then try again.'); }, 25000);
   }
   retry.onclick = load;
   load();
+  // a trade alert opens the app at #traderoom: pass the #section on to the Cap Center page
+  function passHash() { try { if (location.hash && frame.srcdoc) frame.contentWindow.location.hash = location.hash; } catch (e) {} }
+  window.addEventListener('hashchange', passHash);
 
   // ---- install help (only in a normal browser tab, never inside the installed app) ----
   var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
@@ -134,14 +138,14 @@
   if (!standalone && !dismissed()) {
     var ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     if (ios) {
-      txt.innerHTML = '<b>Put Bizarro on your home screen</b><br>Tap the Share button <img alt="Share" src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22white%22 stroke-width=%222%22%3E%3Cpath d=%22M12 3v12M7 8l5-5 5 5M5 12v8h14v-8%22/%3E%3C/svg%3E"> at the bottom of Safari, then <b>Add to Home Screen</b>.';
+      txt.innerHTML = '<b>Put The Bizarro League on your home screen</b><br>Tap the Share button <img alt="Share" src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22white%22 stroke-width=%222%22%3E%3Cpath d=%22M12 3v12M7 8l5-5 5 5M5 12v8h14v-8%22/%3E%3C/svg%3E"> at the bottom of Safari, then <b>Add to Home Screen</b>.';
       go.style.display = 'none'; no.textContent = 'Got it';
       setTimeout(function () { box.style.display = 'block'; }, 2500);
     } else {
       var prompt = null;
       window.addEventListener('beforeinstallprompt', function (e) {
         e.preventDefault(); prompt = e;
-        txt.innerHTML = '<b>Install the Bizarro app</b><br>Opens full screen from your home screen, like any other app.';
+        txt.innerHTML = '<b>Install The Bizarro League app</b><br>Opens full screen from your home screen, like any other app.';
         box.style.display = 'block';
       });
       go.onclick = function () { if (!prompt) return; prompt.prompt(); prompt.userChoice.then(function () { box.style.display = 'none'; prompt = null; }); };
@@ -149,6 +153,46 @@
     }
   }
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+
+  /*
+   * Trade alerts. The Cap Center page (inside this app) calls these from Settings > Trade alerts.
+   * The OneSignal app id comes from the tracker; nothing secret is kept here.
+   */
+  var SDK = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js', base = location.pathname.replace(/[^\/]*$/, ''), ready = null;
+  var isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function pushOk() { return 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window; }
+  function loadSdk(appId) {
+    if (ready) return ready;
+    ready = new Promise(function (res, rej) {
+      window.OneSignalDeferred = window.OneSignalDeferred || [];
+      var s = document.createElement('script'); s.src = SDK; s.defer = true;
+      s.onerror = function () { ready = null; rej(new Error('The alert service did not load. Check your connection and try again.')); };
+      document.head.appendChild(s);
+      window.OneSignalDeferred.push(function (OS) {
+        return OS.init({ appId: appId, serviceWorkerPath: base.replace(/^\//, '') + 'sw.js', serviceWorkerParam: { scope: base }, notifyButton: { enable: false }, autoResubscribe: true })
+          .then(function () { res(OS); }, function (e) { ready = null; rej(e); });
+      });
+    });
+    return ready;
+  }
+  window.BZ_PUSH = {
+    supported: pushOk,
+    ios: function () { return isIOS; },
+    standalone: function () { return standalone; },
+    permission: function () { return pushOk() ? Notification.permission : 'unsupported'; },
+    init: function (appId) { return pushOk() && appId ? loadSdk(appId).catch(function () { return null; }) : Promise.resolve(null); },
+    isOn: function () { try { return Notification.permission === 'granted' && !!window.OneSignal.User.PushSubscription.optedIn; } catch (e) { return false; } },
+    enable: function (appId, externalId) {
+      if (!pushOk()) return Promise.reject(new Error('This phone or browser cannot show alerts.'));
+      // ask the phone right away, while the tap is still fresh (iPhone requires it)
+      var ask = Notification.permission === 'granted' ? Promise.resolve('granted') : Notification.requestPermission();
+      return Promise.resolve(ask).then(function (p) {
+        if (p !== 'granted') throw new Error(p === 'denied' ? 'blocked' : 'Alerts were not allowed.');
+        return loadSdk(appId);
+      }).then(function (OS) { return OS.login(externalId).then(function () { return OS.User.PushSubscription.optIn(); }); }).then(function () { return true; });
+    },
+    disable: function () { return ready ? ready.then(function (OS) { return OS.User.PushSubscription.optOut().then(function () { return OS.logout(); }); }) : Promise.resolve(); }
+  };
 })();
 </script>
 </body>
