@@ -191,6 +191,12 @@
         return loadSdk(appId);
       }).then(function (OS) { return OS.login(externalId).then(function () { return OS.User.PushSubscription.optIn(); }); }).then(function () { return true; });
     },
+    // the red number on the app icon: the alerts code counts new alerts; this clears it once the owner has looked
+    clearBadge: function () {
+      try { if (navigator.clearAppBadge) navigator.clearAppBadge(); } catch (e) {}
+      try { if (window.caches) caches.open('bizarro-badge').then(function (c) { return c.put('count', new Response('0')); }); } catch (e) {}
+      try { if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage('clearBadge'); } catch (e) {}
+    },
     disable: function () { return ready ? ready.then(function (OS) { return OS.User.PushSubscription.optOut().then(function () { return OS.logout(); }); }) : Promise.resolve(); }
   };
 })();
